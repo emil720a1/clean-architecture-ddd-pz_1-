@@ -6,7 +6,10 @@ namespace Shop.Application.Orders;
 public sealed record CreateOrderItem(Guid ProductId, int Quantity);
 public sealed record CreateOrderCommand(Guid CustomerId, IReadOnlyCollection<CreateOrderItem> Items);
 
-public sealed class OrderService(IOrderRepository orders, IProductCatalog catalog)
+public sealed class OrderService(
+    IOrderRepository orders,
+    IProductCatalog catalog,
+    IDomainEventDispatcher eventDispatcher)
 {
     public async Task<Guid> CreateAsync(CreateOrderCommand command, CancellationToken cancellationToken = default)
     {
@@ -20,6 +23,7 @@ public sealed class OrderService(IOrderRepository orders, IProductCatalog catalo
         }
 
         await orders.AddAsync(order, cancellationToken);
+        await eventDispatcher.DispatchAsync(order.DomainEvents, cancellationToken);
         return order.Id;
     }
 

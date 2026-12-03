@@ -1,10 +1,13 @@
 using Shop.Application.Abstractions;
+using Shop.Application;
 using Shop.Application.Orders;
 using Shop.Infrastructure.InMemory;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSingleton<IOrderRepository, InMemoryOrderRepository>();
 builder.Services.AddSingleton<IProductCatalog, InMemoryProductCatalog>();
+builder.Services.AddScoped<IDomainEventDispatcher, EventDispatcher>();
+builder.Services.AddScoped<IDomainEventHandler<Shop.Domain.Orders.OrderCreated>, OrderCreatedHandler>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

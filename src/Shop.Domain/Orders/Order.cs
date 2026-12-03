@@ -3,6 +3,7 @@ namespace Shop.Domain.Orders;
 public sealed class Order
 {
     private readonly List<OrderItem> _items = [];
+    private readonly List<IDomainEvent> _domainEvents = [];
     private Order() { }
 
     private Order(Guid customerId)
@@ -11,12 +12,14 @@ public sealed class Order
         Id = Guid.NewGuid();
         CustomerId = customerId;
         Status = OrderStatus.Draft;
+        _domainEvents.Add(new OrderCreated(Id, CustomerId, DateTimeOffset.UtcNow));
     }
 
     public Guid Id { get; private set; }
     public Guid CustomerId { get; private set; }
     public OrderStatus Status { get; private set; }
     public IReadOnlyCollection<OrderItem> Items => _items.AsReadOnly();
+    public IReadOnlyCollection<IDomainEvent> DomainEvents => _domainEvents.AsReadOnly();
     public decimal Total => _items.Sum(item => item.Subtotal);
 
     public static Order Create(Guid customerId) => new(customerId);
