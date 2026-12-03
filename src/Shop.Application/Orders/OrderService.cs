@@ -1,0 +1,34 @@
+using Shop.Application.Abstractions;
+using Shop.Domain.Orders;
+
+namespace Shop.Application.Orders;
+
+public sealed record CreateOrderItem(Guid ProductId, int Quantity);
+public sealed record CreateOrderCommand(Guid CustomerId, IReadOnlyCollection<CreateOrderItem> Items);
+
+public sealed class OrderService(IOrderRepository orders, IProductCatalog catalog)
+{
+    public async Task<Guid> CreateAsync(CreateOrderCommand command, CancellationToken cancellationToken = default)
+    {
+        var order = Order.Create(command.CustomerId);
+        foreach (var requestedItem in command.Items)
+        {
+            var product = await catalog.FindAsync(requestedItem.ProductId, cancellationToken)
+                ?? throw new KeyNotFoundException($"Product {requestedItem.ProductId} was not found.");
+            if (!product.IsAvailable) throw new InvalidOperationException($"Product '{product.Name}' is unavailable.");
+            order.AddItem(product.Id, product.Name, product.Price, requestedItem.Quantity);
+        }
+
+        await orders.AddAsync(order, cancellationToken);
+        return order.Id;
+    }
+
+    public Task<Order?> GetAsync(Guid id, CancellationToken cancellationToken = default) => orders.GetAsync(id, cancellationToken);
+
+    public async Task ConfirmAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var order = await orders.GetAsync(id, cancellationToken) ?? throw new KeyNotFoundException($"Order {id} was not found.");
+        order.Confirm();
+        await orders.SaveAsync(order, cancellationToken);
+    }
+}
