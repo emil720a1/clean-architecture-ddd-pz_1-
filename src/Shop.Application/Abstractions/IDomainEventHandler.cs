@@ -4,6 +4,8 @@ namespace Shop.Application.Abstractions;
 
 public interface IHandleDomainEvent
 {
+    Type DomainEventType { get; }
+
     Task HandleAsync(
         IDomainEvent domainEvent,
         CancellationToken cancellationToken = default);
@@ -13,6 +15,8 @@ public interface IDomainEventHandler<TDomainEvent>
     : IHandleDomainEvent
     where TDomainEvent : IDomainEvent
 {
+    Type IHandleDomainEvent.DomainEventType => typeof(TDomainEvent);
+
     Task HandleAsync(
         TDomainEvent domainEvent,
         CancellationToken cancellationToken = default);

@@ -1,10 +1,10 @@
-using Microsoft.Extensions.DependencyInjection;
 using Shop.Application.Abstractions;
 using Shop.Domain.Orders;
 
 namespace Shop.Application;
 
-public sealed class EventDispatcher(IServiceProvider services)
+public sealed class EventDispatcher(
+    IEnumerable<IHandleDomainEvent> handlers)
     : IDomainEventDispatcher
 {
     public async Task DispatchAsync(
@@ -13,22 +13,11 @@ public sealed class EventDispatcher(IServiceProvider services)
     {
         foreach (var domainEvent in events)
         {
-            var handlerType = typeof(IDomainEventHandler<>)
-                .MakeGenericType(domainEvent.GetType());
-
-            var handlers = services.GetServices(handlerType);
-
-            foreach (var handler in handlers)
+            foreach (var handler in handlers.Where(
+                         handler => handler.DomainEventType == domainEvent.GetType()))
             {
-                if (handler is not IHandleDomainEvent eventHandler)
-                {
-                    throw new InvalidOperationException(
-                        $"Handler for {domainEvent.GetType().Name} has an invalid type.");
-                }
-
-                await eventHandler.HandleAsync(domainEvent, cancellationToken);
+                await handler.HandleAsync(domainEvent, cancellationToken);
             }
         }
     }
-
 }

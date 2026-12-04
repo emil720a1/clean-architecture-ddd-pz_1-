@@ -24,6 +24,34 @@ public sealed class Order
 
     public static Order Create(Guid customerId) => new(customerId);
 
+    public static Order Reconstitute(
+        Guid id,
+        Guid customerId,
+        OrderStatus status,
+        IEnumerable<OrderItem> items)
+    {
+        if (id == Guid.Empty) throw new ArgumentException("Order id is required.", nameof(id));
+        if (customerId == Guid.Empty) throw new ArgumentException("Customer id is required.", nameof(customerId));
+        if (!Enum.IsDefined(status)) throw new ArgumentOutOfRangeException(nameof(status));
+        ArgumentNullException.ThrowIfNull(items);
+
+        var order = new Order
+        {
+            Id = id,
+            CustomerId = customerId,
+            Status = status
+        };
+
+        order._items.AddRange(items);
+
+        if (status == OrderStatus.Confirmed && order._items.Count == 0)
+        {
+            throw new InvalidOperationException("A confirmed order must contain at least one item.");
+        }
+
+        return order;
+    }
+
     public void AddItem(Guid productId, string productName, decimal unitPrice, int quantity)
     {
         EnsureDraft();
