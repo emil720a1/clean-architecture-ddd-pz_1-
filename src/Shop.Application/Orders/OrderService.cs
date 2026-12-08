@@ -45,7 +45,11 @@ public sealed class OrderService(
         return order.Id;
     }
 
-    public Task<Order?> GetAsync(Guid id, CancellationToken cancellationToken = default) => orders.GetAsync(id, cancellationToken);
+    public async Task<OrderDto?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var order = await orders.GetAsync(id, cancellationToken);
+        return order is null ? null : OrderDtoMapper.ToDto(order);
+    }
 
     public async Task ConfirmAsync(Guid id, CancellationToken cancellationToken = default)
     {

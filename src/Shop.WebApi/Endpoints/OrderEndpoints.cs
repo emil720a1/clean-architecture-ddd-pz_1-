@@ -37,7 +37,9 @@ public static class OrderEndpoints
                 try
                 {
                     var orderId = await service.CreateAsync(command, ct);
-                    return Results.Created($"/api/orders/{orderId}", null);
+                    return Results.Created(
+                        $"/api/orders/{orderId}",
+                        new CreateOrderResponseDto(orderId));
                 }
                 catch (Exception exception) when (
                     exception is ArgumentException

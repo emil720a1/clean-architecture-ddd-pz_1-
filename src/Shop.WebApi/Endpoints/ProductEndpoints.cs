@@ -1,4 +1,5 @@
 using Shop.Application.Abstractions;
+using Shop.Application.Catalog;
 
 namespace Shop.WebApi.Endpoints;
 
@@ -10,7 +11,11 @@ public static class ProductEndpoints
         endpoints.MapGet(
             "/api/products",
             async (IProductCatalog catalog, CancellationToken ct) =>
-                Results.Ok(await catalog.GetAllAsync(ct)));
+            {
+                var products = await catalog.GetAllAsync(ct);
+                var response = products.Select(ProductDtoMapper.ToDto).ToArray();
+                return Results.Ok(response);
+            });
 
         return endpoints;
     }
