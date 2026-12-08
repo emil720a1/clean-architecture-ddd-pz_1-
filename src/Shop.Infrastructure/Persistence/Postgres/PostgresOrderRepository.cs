@@ -6,17 +6,15 @@ using Shop.Domain.Orders;
 namespace Shop.Infrastructure.Persistence.Postgres;
 
 public sealed class PostgresOrderRepository(
-    NpgsqlDataSource dataSource) : IOrderRepository
+    NpgsqlDataSource dataSource,
+    PostgresUnitOfWork unitOfWork) : IOrderRepository
 {
     public async Task AddAsync(
         Order order,
         CancellationToken cancellationToken = default)
     {
-        await using var connection =
-            await dataSource.OpenConnectionAsync(cancellationToken);
-
-        await using var transaction =
-            await connection.BeginTransactionAsync(cancellationToken);
+        var connection = unitOfWork.Connection;
+        var transaction = unitOfWork.Transaction;
 
         const string insertOrderSql = """
             INSERT INTO orders (id, customer_id, status)
@@ -58,8 +56,37 @@ public sealed class PostgresOrderRepository(
                 orderItems,
                 transaction: transaction,
                 cancellationToken: cancellationToken));
+    }
 
-        await transaction.CommitAsync(cancellationToken);
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var connection = unitOfWork.Connection;
+        var transaction = unitOfWork.Transaction;
+
+        const string deleteOrderItemsSql =
+            "DELETE FROM order_items WHERE order_id = @Id;";
+
+        await connection.ExecuteAsync(
+            new CommandDefinition(
+                deleteOrderItemsSql,
+                new { Id = id },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        const string deleteOrderSql =
+            "DELETE FROM orders WHERE id = @Id;";
+
+        var affectedRows = await connection.ExecuteAsync(
+            new CommandDefinition(
+                deleteOrderSql,
+                new { Id = id },
+                transaction: transaction,
+                cancellationToken: cancellationToken));
+
+        if (affectedRows == 0)
+        {
+            throw new KeyNotFoundException($"Order {id} was not found.");
+        }
     }
 
     public async Task<Order?> GetAsync(Guid id, CancellationToken cancellationToken = default)
@@ -113,8 +140,8 @@ public sealed class PostgresOrderRepository(
 
     public async Task SaveAsync(Order order, CancellationToken cancellationToken = default)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        var connection = unitOfWork.Connection;
+        var transaction = unitOfWork.Transaction;
 
         const string updateOrderSql = """
             UPDATE orders
@@ -171,8 +198,6 @@ public sealed class PostgresOrderRepository(
                 orderItems,
                 transaction: transaction,
                 cancellationToken: cancellationToken));
-
-        await transaction.CommitAsync(cancellationToken);
     }
 
     private sealed class OrderRow

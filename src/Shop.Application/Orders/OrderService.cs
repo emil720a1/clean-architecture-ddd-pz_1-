@@ -9,7 +9,8 @@ public sealed record CreateOrderCommand(Guid CustomerId, IReadOnlyCollection<Cre
 public sealed class OrderService(
     IOrderRepository orders,
     IProductCatalog catalog,
-    IDomainEventDispatcher eventDispatcher)
+    IDomainEventDispatcher eventDispatcher,
+    IUnitOfWork unitOfWork)
 {
     public async Task<Guid> CreateAsync(CreateOrderCommand command, CancellationToken cancellationToken = default)
     {
@@ -17,13 +18,30 @@ public sealed class OrderService(
         foreach (var requestedItem in command.Items)
         {
             var product = await catalog.FindAsync(requestedItem.ProductId, cancellationToken)
-                ?? throw new KeyNotFoundException($"Product {requestedItem.ProductId} was not found.");
-            if (!product.IsAvailable) throw new InvalidOperationException($"Product '{product.Name}' is unavailable.");
+                ??
+                throw new KeyNotFoundException($"Product {requestedItem.ProductId} was not found.");
+
+            if (!product.IsAvailable)
+                throw new InvalidOperationException($"Product '{product.Name}' is unavailable.");
+
+
             order.AddItem(product.Id, product.Name, product.Price, requestedItem.Quantity);
         }
 
-        await orders.AddAsync(order, cancellationToken);
+        await unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await orders.AddAsync(order, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(CancellationToken.None);
+            throw;
+        }
+
         await eventDispatcher.DispatchAsync(order.DomainEvents, cancellationToken);
+
         return order.Id;
     }
 
@@ -33,6 +51,17 @@ public sealed class OrderService(
     {
         var order = await orders.GetAsync(id, cancellationToken) ?? throw new KeyNotFoundException($"Order {id} was not found.");
         order.Confirm();
-        await orders.SaveAsync(order, cancellationToken);
+
+        await unitOfWork.BeginTransactionAsync(cancellationToken);
+        try
+        {
+            await orders.SaveAsync(order, cancellationToken);
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 }

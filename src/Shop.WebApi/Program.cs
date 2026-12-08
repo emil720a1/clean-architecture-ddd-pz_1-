@@ -19,10 +19,17 @@ if (string.IsNullOrWhiteSpace(connectionString))
 
 builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(connectionString));
 builder.Services.AddScoped<IOrderRepository, PostgresOrderRepository>();
+
+builder.Services.AddScoped<PostgresUnitOfWork>();
+
+builder.Services.AddScoped<IUnitOfWork>(
+    services => services.GetRequiredService<PostgresUnitOfWork>());
+
 builder.Services.AddSingleton<PostgresDatabaseMigrator>();
 builder.Services.AddSingleton<IProductCatalog, InMemoryProductCatalog>();
 builder.Services.AddScoped<IDomainEventDispatcher, EventDispatcher>();
 builder.Services.AddScoped<IHandleDomainEvent, OrderCreatedHandler>();
+builder.Services.AddScoped<IProductRepository, PostgresProductRepository>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

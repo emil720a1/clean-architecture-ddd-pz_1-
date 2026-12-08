@@ -8,9 +8,41 @@ namespace Shop.Infrastructure.InMemory;
 public sealed class InMemoryOrderRepository : IOrderRepository
 {
     private readonly ConcurrentDictionary<Guid, Order> _orders = new();
-    public Task AddAsync(Order order, CancellationToken cancellationToken = default) { _orders[order.Id] = order; return Task.CompletedTask; }
-    public Task<Order?> GetAsync(Guid id, CancellationToken cancellationToken = default) { _orders.TryGetValue(id, out var order); return Task.FromResult(order); }
-    public Task SaveAsync(Order order, CancellationToken cancellationToken = default) { _orders[order.Id] = order; return Task.CompletedTask; }
+
+    public Task AddAsync(
+        Order order,
+        CancellationToken cancellationToken = default)
+    {
+        _orders[order.Id] = order;
+
+        return Task.CompletedTask;
+    }
+    public Task DeleteAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        _orders.Remove(id, out _);
+
+        return Task.CompletedTask;
+    }
+
+    public Task<Order?> GetAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
+    {
+        _orders.TryGetValue(id, out var order);
+
+        return Task.FromResult(order);
+    }
+
+    public Task SaveAsync(
+        Order order,
+        CancellationToken cancellationToken = default)
+    {
+        _orders[order.Id] = order;
+
+        return Task.CompletedTask;
+    }
 }
 
 public sealed class InMemoryProductCatalog : IProductCatalog
