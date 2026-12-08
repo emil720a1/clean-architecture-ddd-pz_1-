@@ -1,3 +1,4 @@
+using FluentValidation;
 using Shop.Application.Abstractions;
 using Shop.Application;
 using Shop.Application.Orders;
@@ -31,6 +32,7 @@ builder.Services.AddScoped<IDomainEventDispatcher, EventDispatcher>();
 builder.Services.AddScoped<IHandleDomainEvent, OrderCreatedHandler>();
 builder.Services.AddScoped<IProductRepository, PostgresProductRepository>();
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddValidatorsFromAssemblyContaining<CreateOrderCommandValidator>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 

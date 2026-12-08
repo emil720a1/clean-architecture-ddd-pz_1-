@@ -22,18 +22,10 @@ public static class OrderEndpoints
         endpoints.MapPost(
             "/api/orders",
             async (
-                CreateOrderRequest request,
+                CreateOrderCommand command,
                 OrderService service,
                 CancellationToken ct) =>
             {
-                var command = new CreateOrderCommand(
-                    request.CustomerId,
-                    request.Items
-                        .Select(item => new CreateOrderItem(
-                            item.ProductId,
-                            item.Quantity))
-                        .ToArray());
-
                 try
                 {
                     var orderId = await service.CreateAsync(command, ct);
@@ -48,7 +40,8 @@ public static class OrderEndpoints
                 {
                     return Results.BadRequest(new { error = exception.Message });
                 }
-            });
+            })
+            .AddEndpointFilter<CreateOrderValidationFilter>();
 
         endpoints.MapPost(
             "/api/orders/{id:guid}/confirm",
@@ -75,9 +68,3 @@ public static class OrderEndpoints
         return endpoints;
     }
 }
-
-public sealed record CreateOrderRequest(
-    Guid CustomerId,
-    IReadOnlyCollection<CreateOrderItemRequest> Items);
-
-public sealed record CreateOrderItemRequest(Guid ProductId, int Quantity);
