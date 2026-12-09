@@ -10,7 +10,8 @@ public sealed class OrderService(
     IOrderRepository orders,
     IProductCatalog catalog,
     IDomainEventDispatcher eventDispatcher,
-    IUnitOfWork unitOfWork)
+    IUnitOfWork unitOfWork,
+    IOrderCache orderCache)
 {
     public async Task<Guid> CreateAsync(CreateOrderCommand command, CancellationToken cancellationToken = default)
     {
@@ -45,15 +46,40 @@ public sealed class OrderService(
         return order.Id;
     }
 
-    public async Task<OrderDto?> GetAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<OrderDto?> GetAsync(
+        Guid id,
+        CancellationToken cancellationToken = default)
     {
+        var cachedOrder = await orderCache.GetAsync(id, cancellationToken);
+
+        if (cachedOrder is not null)
+        {
+            return cachedOrder;
+        }
+
         var order = await orders.GetAsync(id, cancellationToken);
-        return order is null ? null : OrderDtoMapper.ToDto(order);
+
+        if (order is null)
+        {
+            return null;
+        }
+
+        var orderDto = OrderDtoMapper.ToDto(order);
+
+        await orderCache.SetAsync(
+            id,
+            orderDto,
+            TimeSpan.FromSeconds(60),
+            cancellationToken);
+
+        return orderDto;
     }
 
     public async Task ConfirmAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var order = await orders.GetAsync(id, cancellationToken) ?? throw new KeyNotFoundException($"Order {id} was not found.");
+        var order = await orders.GetAsync(id, cancellationToken)
+                    ?? throw new KeyNotFoundException($"Order {id} was not found.");
+
         order.Confirm();
 
         await unitOfWork.BeginTransactionAsync(cancellationToken);
@@ -67,5 +93,7 @@ public sealed class OrderService(
             await unitOfWork.RollbackAsync(CancellationToken.None);
             throw;
         }
+
+        await orderCache.RemoveAsync(id, cancellationToken);
     }
 }

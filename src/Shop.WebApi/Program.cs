@@ -5,6 +5,7 @@ using Shop.Application.Orders;
 using Shop.Infrastructure.InMemory;
 using Shop.Infrastructure.Persistence.Postgres;
 using Npgsql;
+using Shop.Infrastructure.Caching;
 using Shop.WebApi.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -32,6 +33,10 @@ builder.Services.AddScoped<IDomainEventDispatcher, EventDispatcher>();
 builder.Services.AddScoped<IHandleDomainEvent, OrderCreatedHandler>();
 builder.Services.AddScoped<IProductRepository, PostgresProductRepository>();
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddEnyimMemcached(
+    builder.Configuration.GetSection("enyimMemcached"),
+    asDistributedCache: true);
+builder.Services.AddScoped<IOrderCache, MemcachedOrderCache>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateOrderCommandValidator>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
